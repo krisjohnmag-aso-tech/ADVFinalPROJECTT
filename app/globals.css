@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+:root {
+  --surface: #e8eef4;
+  --surface-2: #ffffff;
+  --text: #0f172a;
+  --muted: #475569;
+  --border: rgba(15, 23, 42, 0.10);
+  --brand: #1f9d4a;
+  --brand-2: #128a7a;
+  --brand-soft: rgba(31, 157, 74, 0.12);
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-2: var(--brand-2);
+  --color-brand-soft: var(--brand-soft);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  background: var(--surface);
+}
+
+.packshot {
+  background:
+    radial-gradient(120% 90% at 50% 18%, #ffffff 0%, #f4fbf6 58%, #e7f5ec 100%);
+}
+
+/* ---------- Motion (visual only) ---------- */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translate3d(0, 16px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes pop {
+  0%   { transform: scale(1); }
+  40%  { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+/* Entrance: hero text on load. Stagger with [--d:150ms] */
+.rise { animation: rise 0.6s var(--ease-out) both; animation-delay: var(--d, 0ms); }
+/* Small state change: search results, empty states */
+.fade-in { animation: fade-in 0.25s var(--ease-out) both; }
+/* Cart count change (re-triggered by key) */
+.pop { display: inline-block; animation: pop 0.3s var(--ease-out); }
+
+/* Cards ease in as they scroll into view. Scroll-driven, no JavaScript.
+   Browsers without support simply show the cards as usual. */
+@supports (animation-timeline: view()) {
+  .reveal-grid > * {
+    animation: rise linear backwards;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
