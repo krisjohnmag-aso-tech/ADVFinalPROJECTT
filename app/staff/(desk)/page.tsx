@@ -3,6 +3,7 @@ import { requireStaffSession } from "@/lib/admin/auth";
 import { getStaffDeskData } from "@/lib/admin/queries";
 import { cardClass, fieldClass, formatDate, formatDateTime, peso, primaryBtnClass, secondaryBtnClass } from "@/lib/admin/format";
 import { AlertBanner, EmptyState, StatusPill } from "@/app/admin/_components/AdminUi";
+import { listPrescriptionRequests } from "@/lib/storefront/prescriptions";
 
 function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -22,6 +23,12 @@ export default async function StaffDeskPage({
   const session = await requireStaffSession();
   const params = await searchParams;
   const data = getStaffDeskData(session.id);
+  let prescriptionQuestions: Awaited<ReturnType<typeof listPrescriptionRequests>> = [];
+  try {
+    prescriptionQuestions = (await listPrescriptionRequests()).filter((request) => request.status === "pending");
+  } catch {
+    prescriptionQuestions = [];
+  }
 
   return (
     <main>
@@ -37,6 +44,24 @@ export default async function StaffDeskPage({
           Assist with a transaction
         </Link>
       </div>
+
+      {prescriptionQuestions.length > 0 ? (
+        <section className="mt-6 rounded-3xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold">
+                {prescriptionQuestions.length} customer{prescriptionQuestions.length === 1 ? "" : "s"} need help with a prescription
+              </h2>
+              <p className="mt-1">
+                {prescriptionQuestions[0].customerName}: {prescriptionQuestions[0].question}
+              </p>
+            </div>
+            <Link href="/staff/prescriptions" className={primaryBtnClass}>
+              Assist them
+            </Link>
+          </div>
+        </section>
+      ) : null}
 
       {params.denied ? (
         <div className="mt-4">

@@ -104,6 +104,81 @@ async function seedUsersIfNeeded() {
   });
 }
 
+async function ensurePrescriptionRequestsTable() {
+  await mysqlExecute(`
+    CREATE TABLE IF NOT EXISTS prescription_requests (
+      request_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+      customer_id INT UNSIGNED NULL,
+      customer_name VARCHAR(100) NOT NULL,
+      customer_email VARCHAR(100) NOT NULL,
+      firebase_uid VARCHAR(128) NULL,
+      question TEXT NOT NULL,
+      image_path VARCHAR(255) NULL,
+      status VARCHAR(20) NOT NULL DEFAULT 'pending',
+      medicine_name VARCHAR(150) NULL,
+      answer TEXT NULL,
+      answered_by_name VARCHAR(100) NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      answered_at DATETIME NULL,
+      PRIMARY KEY (request_id),
+      KEY idx_rx_status (status),
+      KEY idx_rx_customer (customer_id),
+      KEY idx_rx_firebase (firebase_uid),
+      CONSTRAINT fk_rx_customer
+        FOREIGN KEY (customer_id) REFERENCES customers (customer_id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+      CONSTRAINT chk_rx_status CHECK (status IN ('pending', 'answered'))
+    ) ENGINE=InnoDB
+  `);
+  const columns = await mysqlQuery<RowDataPacket[]>(
+    "SHOW COLUMNS FROM prescription_requests LIKE 'image_path'",
+  );
+  if (columns.length === 0) {
+    await mysqlExecute(
+      "ALTER TABLE prescription_requests ADD COLUMN image_path VARCHAR(255) NULL AFTER question",
+    );
+  }
+
+  await mysqlExecute(`
+    CREATE TABLE IF NOT EXISTS prescription_messages (
+      message_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+      request_id INT UNSIGNED NOT NULL,
+      sender_role VARCHAR(20) NOT NULL,
+      sender_name VARCHAR(100) NOT NULL,
+      body TEXT NOT NULL,
+      image_path VARCHAR(255) NULL,
+      created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (message_id),
+      KEY idx_rx_msg_request (request_id, message_id),
+      CONSTRAINT fk_rx_msg_request
+        FOREIGN KEY (request_id) REFERENCES prescription_requests (request_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+      CONSTRAINT chk_rx_msg_role CHECK (sender_role IN ('customer', 'pharmacist'))
+    ) ENGINE=InnoDB
+  `);
+
+  await mysqlExecute(`
+    INSERT INTO prescription_messages (request_id, sender_role, sender_name, body, image_path, created_at)
+    SELECT r.request_id, 'customer', r.customer_name, r.question, NULL, r.created_at
+    FROM prescription_requests r
+    WHERE NOT EXISTS (
+      SELECT 1 FROM prescription_messages m WHERE m.request_id = r.request_id
+    )
+  `);
+  await mysqlExecute(`
+    INSERT INTO prescription_messages (request_id, sender_role, sender_name, body, created_at)
+    SELECT r.request_id, 'pharmacist', COALESCE(NULLIF(r.answered_by_name, ''), 'Pharmacist'),
+           CONCAT(CASE WHEN r.medicine_name IS NULL OR r.medicine_name = '' THEN '' ELSE CONCAT('This is ', r.medicine_name, '. ') END, r.answer),
+           COALESCE(r.answered_at, r.created_at)
+    FROM prescription_requests r
+    WHERE r.answer IS NOT NULL AND TRIM(r.answer) <> ''
+      AND NOT EXISTS (
+        SELECT 1 FROM prescription_messages m
+        WHERE m.request_id = r.request_id AND m.sender_role = 'pharmacist'
+      )
+  `);
+}
+
 async function seedCatalogIfNeeded() {
   const rows = await mysqlQuery<RowDataPacket[]>("SELECT COUNT(*) AS c FROM products");
   if (Number(rows[0]?.c ?? 0) > 0) return;
@@ -154,6 +229,7 @@ export async function ensureMysqlStorefrontReady() {
     g.__eastDrugstoreReady = (async () => {
       await getMysqlPool().query("SELECT 1");
       await ensureCustomerColumns();
+      await ensurePrescriptionRequestsTable();
       await seedUsersIfNeeded();
       await seedCatalogIfNeeded();
     })().catch((error) => {

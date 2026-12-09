@@ -150,3 +150,46 @@ CREATE TABLE audit_logs (
     FOREIGN KEY (user_id) REFERENCES users (user_id)
     ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
+
+-- A customer uploads a prescription photo or asks which prescription it is.
+-- A pharmacist is notified and replies with help.
+CREATE TABLE prescription_requests (
+  request_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  customer_id INT UNSIGNED NULL,
+  customer_name VARCHAR(100) NOT NULL,
+  customer_email VARCHAR(100) NOT NULL,
+  firebase_uid VARCHAR(128) NULL,
+  question TEXT NOT NULL,
+  image_path VARCHAR(255) NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'pending',
+  medicine_name VARCHAR(150) NULL,
+  answer TEXT NULL,
+  answered_by_name VARCHAR(100) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  answered_at DATETIME NULL,
+  PRIMARY KEY (request_id),
+  KEY idx_rx_status (status),
+  KEY idx_rx_customer (customer_id),
+  KEY idx_rx_firebase (firebase_uid),
+  CONSTRAINT fk_rx_customer
+    FOREIGN KEY (customer_id) REFERENCES customers (customer_id)
+    ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT chk_rx_status CHECK (status IN ('pending', 'answered'))
+) ENGINE=InnoDB;
+
+-- Ongoing conversation for a prescription request. Customers and pharmacists can both keep replying.
+CREATE TABLE prescription_messages (
+  message_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  request_id INT UNSIGNED NOT NULL,
+  sender_role VARCHAR(20) NOT NULL,
+  sender_name VARCHAR(100) NOT NULL,
+  body TEXT NOT NULL,
+  image_path VARCHAR(255) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (message_id),
+  KEY idx_rx_msg_request (request_id, message_id),
+  CONSTRAINT fk_rx_msg_request
+    FOREIGN KEY (request_id) REFERENCES prescription_requests (request_id)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT chk_rx_msg_role CHECK (sender_role IN ('customer', 'pharmacist'))
+) ENGINE=InnoDB;

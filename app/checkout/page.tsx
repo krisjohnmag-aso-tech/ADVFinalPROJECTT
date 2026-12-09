@@ -6,6 +6,7 @@ import { useCart } from "../cart/CartProvider";
 import { useAuth } from "../auth/AuthProvider";
 import { RequireCustomerAuth } from "../auth/RequireCustomerAuth";
 import { placeStorefrontOrder } from "@/app/actions/storefront";
+import { PrescriptionAsk } from "./PrescriptionAsk";
 
 function CheckoutPageContent() {
   const { lines, subtotal, clear, count } = useCart();
@@ -63,6 +64,8 @@ function CheckoutPageContent() {
           </p>
         </div>
       </div>
+
+      <PrescriptionAsk />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="rounded-3xl border border-border bg-white p-6 shadow-[0_12px_30px_rgba(15,23,42,0.06)]">

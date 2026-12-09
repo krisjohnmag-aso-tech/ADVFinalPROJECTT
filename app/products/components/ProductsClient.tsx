@@ -8,6 +8,7 @@ import type { Product } from "../../lib/products";
 import { useCatalog } from "../../catalog/CatalogProvider";
 import { useSearch } from "../../search/SearchProvider";
 import { AddToCartButton } from "./AddToCartButton";
+import { ReceiptImageButton } from "./ReceiptImageButton";
 
 type Cat = Product["category"] | "ALL";
 
@@ -67,12 +68,15 @@ const catFromUrl = useMemo(() => normalizeCategory(params.get("cat")), [params])
           </h1>
           <p className="mt-1 text-sm text-slate-600">{subtitle}</p>
         </div>
-        <Link
-          href="/cart"
-          className="rounded-2xl border border-border bg-white px-4 py-2 text-sm font-semibold text-slate-800 shadow-sm hover:bg-slate-50"
-        >
-          Go to cart
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <ReceiptImageButton />
+          <Link
+            href="/cart"
+            className="inline-flex h-10 items-center rounded-2xl border border-border bg-white px-4 text-sm font-semibold text-slate-800 shadow-sm hover:bg-slate-50"
+          >
+            Go to cart
+          </Link>
+        </div>
       </div>
 
       <div className="mt-5 flex flex-wrap gap-2">

@@ -4,9 +4,11 @@ import { isAdminRole, roleLabel } from "@/lib/admin/types";
 import { logoutAdmin } from "@/app/admin/actions";
 import { secondaryBtnClass } from "@/lib/admin/format";
 import { StaffNav } from "../_components/StaffNav";
+import { countPendingPrescriptionRequests } from "@/lib/storefront/prescriptions";
 
 const links = [
   { href: "/staff", label: "Desk" },
+  { href: "/staff/prescriptions", label: "Prescription help" },
   { href: "/staff/products", label: "Product information" },
   { href: "/staff/inventory", label: "Monitor inventory" },
   { href: "/staff/sales", label: "Assist with transactions" },
@@ -14,6 +16,17 @@ const links = [
 
 export default async function StaffDeskLayout({ children }: { children: React.ReactNode }) {
   const session = await requireStaffSession();
+  let pendingPrescriptions = 0;
+  try {
+    pendingPrescriptions = await countPendingPrescriptionRequests();
+  } catch {
+    pendingPrescriptions = 0;
+  }
+  const navLinks = links.map((link) =>
+    link.href === "/staff/prescriptions" && pendingPrescriptions > 0
+      ? { ...link, label: `Prescription help (${pendingPrescriptions})` }
+      : link,
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 md:px-6 md:py-8 lg:flex-row">
@@ -26,7 +39,7 @@ export default async function StaffDeskLayout({ children }: { children: React.Re
             {session.full_name}
             <span className="mt-1 block text-xs uppercase tracking-wide text-slate-500">{roleLabel(session.role)}</span>
           </p>
-          <StaffNav links={links} />
+          <StaffNav links={navLinks} />
           <div className="mt-5 grid gap-2">
             {isAdminRole(session.role) ? (
               <Link href="/admin" className={`${secondaryBtnClass} h-10 text-sm`}>

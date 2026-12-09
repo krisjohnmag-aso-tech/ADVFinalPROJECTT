@@ -30,6 +30,10 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
+# customer prescription photos
+/public/uploads/prescriptions/*
+!/public/uploads/prescriptions/.gitkeep
+
 # pharmacy admin database and session secret
 /data/*.db
 /data/*.db-wal

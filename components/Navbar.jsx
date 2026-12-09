@@ -15,6 +15,7 @@ const links = [
   { href: "/category/first-aid", label: "First Aid" },
   { href: "/category/personal-care", label: "Personal Care" },
   { href: "/category/baby-care", label: "Baby Care" },
+  { href: "/replies", label: "Replies" },
 ];
 
 export default function Navbar() {
@@ -113,6 +114,9 @@ export default function Navbar() {
         <div className="flex shrink-0 items-center gap-2">
           {user ? (
             <>
+              <Link href="/replies" className="hidden text-sm font-semibold text-slate-700 hover:text-[#1f9d4a] sm:inline">
+                Replies
+              </Link>
               <Link href="/account" className="hidden items-center gap-2 text-sm font-semibold text-slate-700 hover:text-[#1f9d4a] sm:inline-flex">
                 <UserIcon />
                 {user.name}
