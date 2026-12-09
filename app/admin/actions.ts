@@ -30,10 +30,11 @@ function revalidateStorefront() {
   revalidatePath("/category", "layout");
 }
 
-async function publishProduct(productId: number, stockDelta?: number) {
-  const row = getDb()
+async function publishProduct(productId: number) {
+  const db = getDb();
+  const row = db
     .prepare(
-      `SELECT product_id, product_name, generic_name, category, unit_price, stock_quantity, barcode, description, is_active
+      `SELECT product_id, product_name, generic_name, category, unit_price, barcode, description, is_active
        FROM PRODUCTS WHERE product_id = ?`,
     )
     .get(productId) as
@@ -43,7 +44,6 @@ async function publishProduct(productId: number, stockDelta?: number) {
         generic_name: string | null;
         category: string | null;
         unit_price: number;
-        stock_quantity: number;
         barcode: string | null;
         description: string | null;
         is_active: number;
@@ -54,8 +54,21 @@ async function publishProduct(productId: number, stockDelta?: number) {
   let barcode = row.barcode?.trim() ?? "";
   if (!barcode) {
     barcode = `p-${row.product_id}`;
-    getDb().prepare("UPDATE PRODUCTS SET barcode = ? WHERE product_id = ?").run(barcode, row.product_id);
+    db.prepare("UPDATE PRODUCTS SET barcode = ? WHERE product_id = ?").run(barcode, row.product_id);
   }
+
+  const batches = db
+    .prepare(
+      `SELECT inventory_id, stock_quantity, expiry_date, batch_number, reorder_level
+       FROM INVENTORY WHERE product_id = ? ORDER BY inventory_id`,
+    )
+    .all(productId) as Array<{
+    inventory_id: number;
+    stock_quantity: number;
+    expiry_date: string | null;
+    batch_number: string | null;
+    reorder_level: number;
+  }>;
 
   try {
     const { syncProductToMysql } = await import("@/lib/storefront/mysql");
@@ -65,10 +78,14 @@ async function publishProduct(productId: number, stockDelta?: number) {
       genericName: row.generic_name,
       category: row.category,
       unitPrice: row.unit_price,
-      stockQuantity: row.stock_quantity,
       description: row.description,
       isActive: row.is_active ? 1 : 0,
-      stockDelta,
+      batches: batches.map((batch) => ({
+        stockQuantity: batch.stock_quantity,
+        expiryDate: batch.expiry_date,
+        batchNumber: batch.batch_number?.trim() || `LOCAL-${batch.inventory_id}`,
+        reorderLevel: batch.reorder_level,
+      })),
     });
   } catch (error) {
     console.error("Could not sync product to the customer database", error);
@@ -562,7 +579,7 @@ export async function receiveStock(_prev: ActionState | null, formData: FormData
     return { error: error instanceof Error ? error.message : "Could not receive stock." };
   }
 
-  await publishProduct(productId, quantity);
+  await publishProduct(productId);
   revalidatePath("/admin/inventory");
   revalidatePath("/admin/products");
   revalidateStorefront();
@@ -611,7 +628,7 @@ export async function adjustStock(_prev: ActionState | null, formData: FormData)
     return { error: error instanceof Error ? error.message : "Could not adjust stock." };
   }
 
-  await publishProduct(batch.product_id, newQty - batch.stock_quantity);
+  await publishProduct(batch.product_id);
   revalidatePath("/admin/inventory");
   revalidatePath("/admin/products");
   revalidateStorefront();
